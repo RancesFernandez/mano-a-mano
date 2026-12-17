@@ -1,0 +1,178 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function isStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function newData() { return request.resource.data; }
+    function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ---------- Perfiles ----------
+    // Lectura para usuarios logueados. No guarda contacto: el contacto vive solo en cada solicitud.
+    function validProfile(d) {
+      return d.keys().hasOnly(['displayName', 'barrio', 'bio', 'createdAt'])
+          && d.keys().hasAll(['displayName', 'barrio', 'bio', 'createdAt'])
+          && isStr(d.displayName, 2, 40)
+          && isStr(d.barrio, 0, 40)
+          && isStr(d.bio, 0, 200)
+          && d.createdAt is timestamp;
+    }
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == uid && validProfile(newData());
+      allow update: if signedIn() && request.auth.uid == uid && validProfile(newData())
+                    && newData().createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    // ---------- Publicaciones ----------
+    function validPost(d) {
+      return d.keys().hasAll(['type', 'title', 'description', 'category', 'mode', 'barrio',
+                              'barrioKey', 'photoURL', 'authorId', 'authorName', 'status', 'createdAt'])
+          && d.keys().hasOnly(['type', 'title', 'description', 'category', 'mode', 'barrio',
+                               'barrioKey', 'photoURL', 'authorId', 'authorName', 'status',
+                               'createdAt', 'resolvedRequestId'])
+          && d.type in ['ofrezco', 'necesito']
+          && isStr(d.title, 3, 80)
+          && isStr(d.description, 0, 600)
+          && d.category in ['objetos', 'ayuda', 'clases', 'transporte', 'mascotas', 'varios']
+          && d.mode in ['prestamo', 'intercambio', 'regalo']
+          && isStr(d.barrio, 2, 40)
+          && isStr(d.barrioKey, 2, 40)
+          && isStr(d.photoURL, 0, 600)
+          && isStr(d.authorName, 2, 40);
+    }
+
+    // Una publicación pasa a "resuelto" solo si existe una solicitud completada (ambos confirmaron)
+    function resolvedOk() {
+      let r = getAfter(/databases/$(database)/documents/requests/$(newData().resolvedRequestId)).data;
+      return r.status == 'completada'
+          && r.postId == resource.id
+          && r.ownerId == resource.data.authorId
+          && request.auth.uid in [r.ownerId, r.requesterId];
+    }
+
+    match /posts/{postId} {
+      allow read: if signedIn();
+      allow create: if verified()
+                    && validPost(newData())
+                    && newData().authorId == request.auth.uid
+                    && newData().status == 'abierto'
+                    && newData().createdAt == request.time;
+      allow update: if signedIn()
+                    && resource.data.status != 'resuelto'
+                    && changedKeys().hasOnly(['status', 'resolvedRequestId'])
+                    && newData().status in ['abierto', 'en_curso', 'cerrado', 'resuelto']
+                    && (newData().status == 'resuelto'
+                          ? resolvedOk()
+                          : resource.data.authorId == request.auth.uid);
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+    }
+
+    // ---------- Solicitudes (aquí viven los contactos; solo las dos partes las leen) ----------
+    // ID del documento = postId + '_' + uid del solicitante  -> una solicitud por persona y publicación
+    function isParty() {
+      return signedIn() && request.auth.uid in [resource.data.ownerId, resource.data.requesterId];
+    }
+
+    match /requests/{reqId} {
+      allow read: if isParty();
+
+      allow create: if verified()
+        && newData().keys().hasOnly(['postId', 'postTitle', 'ownerId', 'ownerName', 'requesterId',
+                                     'requesterName', 'message', 'requesterContact', 'ownerContact',
+                                     'status', 'confirmedBy', 'createdAt'])
+        && newData().keys().hasAll(['postId', 'postTitle', 'ownerId', 'ownerName', 'requesterId',
+                                    'requesterName', 'message', 'requesterContact', 'ownerContact',
+                                    'status', 'confirmedBy', 'createdAt'])
+        && reqId == newData().postId + '_' + request.auth.uid
+        && newData().requesterId == request.auth.uid
+        && newData().ownerId != request.auth.uid
+        && newData().status == 'pendiente'
+        && newData().ownerContact == ''
+        && newData().confirmedBy.size() == 0
+        && isStr(newData().message, 0, 300)
+        && isStr(newData().requesterContact, 3, 120)
+        && isStr(newData().requesterName, 2, 40)
+        && isStr(newData().ownerName, 2, 40)
+        && isStr(newData().postTitle, 3, 80)
+        && newData().createdAt == request.time
+        && get(/databases/$(database)/documents/posts/$(newData().postId)).data.authorId == newData().ownerId
+        && get(/databases/$(database)/documents/posts/$(newData().postId)).data.status == 'abierto';
+
+      allow update: if isParty() && (
+        // 1) El dueño acepta (comparte su contacto) o rechaza
+        ( request.auth.uid == resource.data.ownerId
+          && resource.data.status == 'pendiente'
+          && changedKeys().hasOnly(['status', 'ownerContact'])
+          && ( (newData().status == 'aceptada' && isStr(newData().ownerContact, 3, 120))
+            || (newData().status == 'rechazada' && newData().ownerContact == '') ) )
+        ||
+        // 2) Cada parte confirma una sola vez; la segunda confirmación la marca "completada"
+        ( resource.data.status == 'aceptada'
+          && changedKeys().hasOnly(['confirmedBy', 'status'])
+          && !(request.auth.uid in resource.data.confirmedBy)
+          && newData().confirmedBy.hasAll(resource.data.confirmedBy)
+          && request.auth.uid in newData().confirmedBy
+          && newData().confirmedBy.size() == resource.data.confirmedBy.size() + 1
+          && ( (newData().confirmedBy.size() == 1 && newData().status == 'aceptada')
+            || (newData().confirmedBy.size() == 2 && newData().status == 'completada') ) )
+      );
+
+      // El solicitante puede retirar su solicitud mientras siga pendiente
+      allow delete: if signedIn() && resource.data.requesterId == request.auth.uid
+                    && resource.data.status == 'pendiente';
+    }
+
+    // ---------- Favores completados (historial público, base de las insignias) ----------
+    match /completions/{reqId} {
+      allow read: if signedIn();
+      allow create: if verified()
+        && newData().keys().hasOnly(['participants', 'postId', 'postTitle', 'createdAt'])
+        && newData().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/requests/$(reqId)).data.status == 'completada'
+        && newData().participants.size() == 2
+        && newData().participants.hasAll([
+             getAfter(/databases/$(database)/documents/requests/$(reqId)).data.ownerId,
+             getAfter(/databases/$(database)/documents/requests/$(reqId)).data.requesterId ])
+        && request.auth.uid in newData().participants;
+      allow update, delete: if false;
+    }
+
+    // ---------- Reseñas cortas (una por persona y favor) ----------
+    match /reviews/{reviewId} {
+      allow read: if signedIn();
+      allow create: if verified()
+        && newData().keys().hasOnly(['requestId', 'fromId', 'fromName', 'toId', 'tags', 'text', 'createdAt'])
+        && reviewId == newData().requestId + '_' + request.auth.uid
+        && newData().fromId == request.auth.uid
+        && newData().toId != request.auth.uid
+        && isStr(newData().fromName, 2, 40)
+        && isStr(newData().text, 0, 140)
+        && newData().tags is list && newData().tags.size() <= 4
+        && newData().createdAt == request.time
+        && get(/databases/$(database)/documents/requests/$(newData().requestId)).data.status == 'completada'
+        && request.auth.uid in [
+             get(/databases/$(database)/documents/requests/$(newData().requestId)).data.ownerId,
+             get(/databases/$(database)/documents/requests/$(newData().requestId)).data.requesterId ]
+        && newData().toId in [
+             get(/databases/$(database)/documents/requests/$(newData().requestId)).data.ownerId,
+             get(/databases/$(database)/documents/requests/$(newData().requestId)).data.requesterId ];
+      allow update, delete: if false;
+    }
+
+    // ---------- Reportes (solo escritura; se revisan desde la consola de Firebase) ----------
+    match /reports/{reportId} {
+      allow create: if verified()
+        && newData().keys().hasOnly(['postId', 'reporterId', 'reason', 'details', 'createdAt'])
+        && reportId == newData().postId + '_' + request.auth.uid
+        && newData().reporterId == request.auth.uid
+        && newData().reason in ['prohibido', 'estafa', 'ofensivo', 'fantasma', 'otro']
+        && isStr(newData().details, 0, 300)
+        && newData().createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+  }
+}

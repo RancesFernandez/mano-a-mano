@@ -1,0 +1,79 @@
+:root {
+  --bg: #eef2ee; --card: #fbfcfa; --ink: #16262c; --muted: #5d6e72; --line: #cdd8d2;
+  --ofrezco: #0d7a66; --necesito: #c9701b; --accent: var(--ofrezco);
+  --danger: #b3261e; --r: 10px;
+  font-family: 'Figtree', system-ui, sans-serif; color: var(--ink); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.45; }
+h1, h2, h3, .brand, .tabs button { font-family: 'Bricolage Grotesque', 'Figtree', sans-serif; letter-spacing: -0.01em; }
+h2 { margin: 0 0 .5rem; font-size: 1.5rem; } h3 { margin: 0; font-size: 1.05rem; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input, select, textarea { font: inherit; width: 100%; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: var(--r); background: #fff; color: var(--ink); }
+label { display: grid; gap: .3rem; font-weight: 500; font-size: .92rem; }
+small, .meta, .muted { color: var(--muted); font-size: .88rem; margin: 0; font-weight: 400; }
+.error { color: var(--danger); margin: 0; }
+.empty { color: var(--muted); padding: 1.5rem 0; }
+.splash { text-align: center; padding: 4rem; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .7rem 1rem; background: var(--ink); color: #fff; }
+.brand { background: none; border: 0; color: inherit; font-weight: 800; font-size: 1.25rem; padding: 0; }
+.top nav { display: flex; flex-wrap: wrap; gap: .25rem; }
+.top nav button { background: none; border: 0; color: #cfe0d9; padding: .4rem .65rem; border-radius: 99px; }
+.top nav button.on { background: #fff; color: var(--ink); }
+.banner { background: #fff3cf; padding: .6rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; font-size: .92rem; }
+.page { max-width: 960px; margin: 0 auto; padding: 1rem; }
+
+.btn { border: 1px solid var(--ink); background: transparent; padding: .55rem 1rem; border-radius: 99px; font-weight: 700; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; }
+.stack { display: grid; gap: .8rem; } .gap { gap: 1.6rem; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; } .row > label { flex: 1 1 180px; }
+.form { max-width: 560px; }
+
+/* Lo memorable: el tablón cambia de color según Ofrezco / Necesito */
+.board.ofrezco { --accent: var(--ofrezco); } .board.necesito { --accent: var(--necesito); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: 1rem; }
+.tabs button { padding: 1rem; font-size: 1.5rem; font-weight: 800; border: 2px solid var(--line); background: var(--card); border-radius: var(--r); color: var(--muted); }
+.t-ofrezco[aria-selected=true] { background: var(--ofrezco); border-color: var(--ofrezco); color: #fff; }
+.t-necesito[aria-selected=true] { background: var(--necesito); border-color: var(--necesito); color: #fff; }
+.filters { display: grid; grid-template-columns: 2fr 1fr; gap: .5rem; margin-bottom: .6rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: .25rem .75rem; font-size: .85rem; }
+.chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; }
+.card { text-align: left; padding: 0; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--accent); border-radius: var(--r); display: flex; flex-direction: column; }
+.card.ofrezco { border-left-color: var(--ofrezco); } .card.necesito { border-left-color: var(--necesito); }
+.card img { width: 100%; height: 140px; object-fit: cover; }
+.card-body { padding: .8rem; display: grid; gap: .25rem; }
+.rules { margin-top: 2rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: .8rem 1rem; }
+.rules summary { font-weight: 700; cursor: pointer; }
+
+.overlay { position: fixed; inset: 0; background: rgba(22,38,44,.55); display: grid; place-items: center; padding: 1rem; z-index: 10; }
+.modal { position: relative; background: var(--card); width: min(560px, 100%); max-height: 92vh; overflow: auto; padding: 1.2rem; border-radius: 14px; border-top: 8px solid var(--accent); display: grid; gap: .7rem; }
+.modal.ofrezco { --accent: var(--ofrezco); } .modal.necesito { --accent: var(--necesito); }
+.modal .hero { width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--r); }
+.kicker { margin: 0; font-weight: 700; color: var(--accent); }
+.close { position: absolute; top: .4rem; right: .6rem; background: none; border: 0; font-size: 1.8rem; }
+.desc { margin: 0; white-space: pre-wrap; }
+.safety, .note { background: #e6f1ec; padding: .6rem .8rem; border-radius: var(--r); font-size: .9rem; margin: 0; }
+.report { display: flex; gap: .5rem; } .report select { font-size: .85rem; }
+
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.seg button { padding: .7rem; border: 2px solid var(--line); background: #fff; border-radius: var(--r); font-weight: 700; }
+.seg .s-ofrezco { background: var(--ofrezco); color: #fff; border-color: var(--ofrezco); }
+.seg .s-necesito { background: var(--necesito); color: #fff; border-color: var(--necesito); }
+
+.list { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.req { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: .8rem; display: grid; gap: .6rem; }
+.st { font-weight: 700; } .st-aceptada, .st-completada, .st-resuelto { color: var(--ofrezco); } .st-rechazada, .st-cerrado { color: var(--danger); } .st-pendiente, .st-en_curso { color: var(--necesito); }
+
+.auth { max-width: 420px; margin: 0 auto; padding: 3rem 1rem; display: grid; gap: 1rem; }
+.brand.big { font-size: 2.4rem; color: var(--ink); }
+.lead { font-size: 1.1rem; margin: 0; }
+@media (max-width: 520px) { .filters { grid-template-columns: 1fr; } .tabs button { font-size: 1.2rem; } }
+@media (prefers-reduced-motion: no-preference) { .tabs button { transition: background .15s, color .15s; } }
+code { background: #dfe8e3; padding: .1rem .35rem; border-radius: 4px; }
