@@ -4,8 +4,10 @@ import { db } from './firebase';
 import { useAuth } from './AuthContext';
 import { CATEGORIES, MODES, REPORT_REASONS, label } from './config';
 import { timeAgo, errMsg } from './utils';
+import Avatar from './Avatar';
+import { STATUS } from './config';
 
-export default function PostDetail({ post, onClose, onProfile }) {
+export default function PostDetail({ post, onClose, onProfile, onActivity }) {
   const { user, verified, profile } = useAuth();
   const own = post.authorId === user.uid;
   const [existing, setExisting] = useState(undefined);
@@ -19,7 +21,7 @@ export default function PostDetail({ post, onClose, onProfile }) {
     if (own) return;
     getDocs(query(collection(db, 'requests'), where('requesterId', '==', user.uid), where('postId', '==', post.id)))
       .then((s) => setExisting(s.empty ? null : { id: s.docs[0].id, ...s.docs[0].data() }))
-      .catch(() => setExisting(null));
+      .catch((e) => { console.error(e); setExisting(null); });
   }, [post.id, own, user.uid]);
 
   const send = async (e) => {
@@ -28,11 +30,12 @@ export default function PostDetail({ post, onClose, onProfile }) {
       await setDoc(doc(db, 'requests', `${post.id}_${user.uid}`), {
         postId: post.id, postTitle: post.title,
         ownerId: post.authorId, ownerName: post.authorName,
-        requesterId: user.uid, requesterName: profile.displayName,
+        requesterId: user.uid, requesterName: (profile?.displayName || user.displayName || user.email.split('@')[0]).padEnd(2, '_').slice(0, 40),
         message: message.trim(), requesterContact: contact.trim(), ownerContact: '',
         status: 'pendiente', confirmedBy: [], createdAt: serverTimestamp(),
       });
-      setExisting({ status: 'pendiente' });
+      setExisting({ id: `${post.id}_${user.uid}`, status: 'pendiente' });
+      setInfo(`Solicitud enviada. ${post.authorName} la verá en su actividad y, si acepta, se desbloquean los contactos.`);
     } catch (e2) { setErr(errMsg(e2)); }
   };
 
@@ -59,13 +62,13 @@ export default function PostDetail({ post, onClose, onProfile }) {
         <h2>{post.title}</h2>
         <p className="meta">{label(CATEGORIES, post.category)} · {label(MODES, post.mode)} · {post.barrio} · {timeAgo(post.createdAt)}</p>
         {post.description && <p className="desc">{post.description}</p>}
-        <p>Por <button className="link" onClick={() => onProfile(post.authorId)}>{post.authorName}</button></p>
+        <button className="by" onClick={() => onProfile(post.authorId)}><Avatar name={post.authorName} size={34} /><span>Por <strong>{post.authorName}</strong><small>Ver perfil</small></span></button>
 
         {own ? (
           <p className="muted">Es tu publicación. Gestioná las solicitudes desde “Mi actividad”.</p>
         ) : existing === undefined ? null : existing ? (
           <div className="note">
-            Tu solicitud está <strong>{existing.status}</strong>. Seguila desde “Mi actividad”.
+            Tu solicitud está <strong>{STATUS[existing.status] || existing.status}</strong>. Seguila desde <button className="link" onClick={onActivity}>Mi actividad</button>.
             {existing.status === 'pendiente' && <button className="link" onClick={withdraw}> Retirar</button>}
           </div>
         ) : !verified ? (

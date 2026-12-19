@@ -73,8 +73,13 @@ service cloud.firestore {
 
     // ---------- Solicitudes (aquí viven los contactos; solo las dos partes las leen) ----------
     // ID del documento = postId + '_' + uid del solicitante  -> una solicitud por persona y publicación
+    // OJO: se usa "||" y no "uid in [a, b]". Firestore solo acepta una consulta
+    // (where ownerId == uid / where requesterId == uid) si puede demostrar desde los filtros
+    // que cada documento cumple la regla, y con "in [campo, campo]" no puede: la consulta
+    // se rechazaba con permission-denied y las solicitudes nunca llegaban a la pantalla.
     function isParty() {
-      return signedIn() && request.auth.uid in [resource.data.ownerId, resource.data.requesterId];
+      return signedIn() && (request.auth.uid == resource.data.ownerId
+                         || request.auth.uid == resource.data.requesterId);
     }
 
     match /requests/{reqId} {

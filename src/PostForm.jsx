@@ -33,7 +33,7 @@ export default function PostForm({ onDone }) {
         barrioKey: norm(f.barrio),
         photoURL,
         authorId: user.uid,
-        authorName: profile.displayName,
+        authorName: (profile?.displayName || user.displayName || user.email.split('@')[0]).padEnd(2, '_').slice(0, 40),
         status: 'abierto',
         createdAt: serverTimestamp(),
       });
@@ -45,8 +45,8 @@ export default function PostForm({ onDone }) {
   if (!verified) return <p className="empty">Confirmá tu correo para poder publicar.</p>;
 
   return (
-    <form onSubmit={submit} className="stack form">
-      <h2>Nueva publicación</h2>
+    <form onSubmit={submit} className="stack form panel">
+      <div className="page-title"><h1>Nueva publicación</h1><p className="muted">Contá qué ofrecés o qué necesitás. Nunca pongas tu dirección exacta.</p></div>
       <div className="seg">
         {['ofrezco', 'necesito'].map((t) => (
           <button type="button" key={t} className={f.type === t ? `on s-${t}` : ''} onClick={() => setF({ ...f, type: t })}>

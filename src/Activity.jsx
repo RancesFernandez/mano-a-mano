@@ -4,11 +4,9 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { useAuth } from './AuthContext';
-import { REVIEW_TAGS } from './config';
+import { REVIEW_TAGS, STATUS } from './config';
 import { contactHref, errMsg, timeAgo } from './utils';
-
-const byDate = (s) =>
-  s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 9e9) - (a.createdAt?.seconds || 9e9));
+import Avatar from './Avatar';
 
 function Contact({ value }) {
   const href = contactHref(value);
@@ -23,9 +21,9 @@ function ReviewBox({ r, toId }) {
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
 
-  useEffect(() => { getDoc(doc(db, 'reviews', id)).then((s) => setDone(s.exists())); }, [id]);
+  useEffect(() => { getDoc(doc(db, 'reviews', id)).then((s) => setDone(s.exists())).catch(() => setDone(false)); }, [id]);
   if (done === null) return null;
-  if (done) return <p className="muted">Ya dejaste tu reseña. ¡Gracias!</p>;
+  if (done) return <p className="note ok">Ya dejaste tu reseña. ¡Gracias!</p>;
 
   const save = async () => {
     try {
@@ -52,7 +50,7 @@ function ReviewBox({ r, toId }) {
   );
 }
 
-function RequestCard({ r, role }) {
+export function RequestCard({ r, role }) {
   const { user } = useAuth();
   const [contact, setContact] = useState('');
   const [err, setErr] = useState('');
@@ -81,12 +79,16 @@ function RequestCard({ r, role }) {
   });
 
   return (
-    <li className="req">
-      <div>
-        <strong>{r.postTitle}</strong>
-        <p className="meta">{owner ? `Solicita ${r.requesterName}` : `Publicó ${r.ownerName}`} · {timeAgo(r.createdAt)} · <span className={`st st-${r.status}`}>{r.status}</span></p>
-        {r.message && owner && <p className="desc">“{r.message}”</p>}
+    <li className={`req ${r.status === 'pendiente' && owner ? 'attention' : ''}`}>
+      <div className="req-head">
+        <Avatar name={other.name} size={40} />
+        <div className="req-main">
+          <strong>{r.postTitle}</strong>
+          <p className="meta">{owner ? `Solicita ${r.requesterName}` : `Publicó ${r.ownerName}`} · {timeAgo(r.createdAt)}</p>
+        </div>
+        <span className={`st st-${r.status}`}>{STATUS[r.status] || r.status}</span>
       </div>
+      {r.message && owner && <p className="quote">“{r.message}”</p>}
 
       {r.status === 'pendiente' && owner && (
         <div className="stack">
@@ -100,7 +102,7 @@ function RequestCard({ r, role }) {
 
       {(r.status === 'aceptada' || r.status === 'completada') && (
         <div className="stack">
-          <p>Contacto de {other.name}: <Contact value={other.contact} /></p>
+          <p className="contact">Contacto de {other.name}: <Contact value={other.contact} /></p>
           {r.status === 'aceptada' && (
             iConfirmed
               ? <p className="muted">Esperando la confirmación de {other.name}.</p>
@@ -118,28 +120,26 @@ function RequestCard({ r, role }) {
   );
 }
 
-export default function Activity({ onOpen }) {
+export default function Activity({ onOpen, incoming, outgoing }) {
   const { user } = useAuth();
   const [mine, setMine] = useState([]);
-  const [incoming, setIncoming] = useState([]);
-  const [outgoing, setOutgoing] = useState([]);
+  const [postErr, setPostErr] = useState('');
 
-  useEffect(() => {
-    const u = [
-      onSnapshot(query(collection(db, 'posts'), where('authorId', '==', user.uid)), (s) => setMine(byDate(s))),
-      onSnapshot(query(collection(db, 'requests'), where('ownerId', '==', user.uid)), (s) => setIncoming(byDate(s))),
-      onSnapshot(query(collection(db, 'requests'), where('requesterId', '==', user.uid)), (s) => setOutgoing(byDate(s))),
-    ];
-    return () => u.forEach((f) => f());
-  }, [user.uid]);
+  useEffect(() => onSnapshot(
+    query(collection(db, 'posts'), where('authorId', '==', user.uid)),
+    (s) => setMine(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 9e9) - (a.createdAt?.seconds || 9e9))),
+    (e) => { console.error(e); setPostErr(errMsg(e)); },
+  ), [user.uid]);
 
   const closePost = (p) => updateDoc(doc(db, 'posts', p.id), { status: 'cerrado' });
-  const removePost = (p) => deleteDoc(doc(db, 'posts', p.id));
+  const removePost = (p) => { if (window.confirm('¿Borrar esta publicación?')) deleteDoc(doc(db, 'posts', p.id)); };
+  const pending = incoming.filter((r) => r.status === 'pendiente').length;
 
   return (
     <div className="stack gap">
+      <div className="page-title"><h1>Mi actividad</h1><p className="muted">Todo lo que pasa con tus publicaciones y solicitudes, en un solo lugar.</p></div>
       <section>
-        <h2>Solicitudes que recibí</h2>
+        <h2>Solicitudes que recibí {pending > 0 && <b className="count">{pending}</b>}</h2>
         {incoming.length ? <ul className="list">{incoming.map((r) => <RequestCard key={r.id} r={r} role="owner" />)}</ul> : <p className="empty">Todavía nadie respondió a tus publicaciones.</p>}
       </section>
       <section>
@@ -148,17 +148,18 @@ export default function Activity({ onOpen }) {
       </section>
       <section>
         <h2>Mis publicaciones</h2>
+        {postErr && <p className="error">{postErr}</p>}
         {mine.length ? (
           <ul className="list">
             {mine.map((p) => (
-              <li key={p.id} className="req">
+              <li key={p.id} className="req row-between">
                 <div>
-                  <button className="link" onClick={() => onOpen(p)}>{p.title}</button>
-                  <p className="meta">{p.type} · <span className={`st st-${p.status}`}>{p.status}</span></p>
+                  <button className="link strong" onClick={() => onOpen(p)}>{p.title}</button>
+                  <p className="meta">{p.type === 'ofrezco' ? 'Ofrezco' : 'Necesito'} · <span className={`st st-${p.status}`}>{STATUS[p.status] || p.status}</span></p>
                 </div>
                 <div className="row">
-                  {(p.status === 'abierto' || p.status === 'en_curso') && <button className="btn" onClick={() => closePost(p)}>Cerrar publicación</button>}
-                  <button className="link" onClick={() => removePost(p)}>Borrar</button>
+                  {(p.status === 'abierto' || p.status === 'en_curso') && <button className="btn sm" onClick={() => closePost(p)}>Cerrar</button>}
+                  <button className="btn sm ghost-danger" onClick={() => removePost(p)}>Borrar</button>
                 </div>
               </li>
             ))}

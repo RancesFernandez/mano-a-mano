@@ -11,8 +11,21 @@ export const MODES = [
   { id: 'intercambio', label: 'Intercambio' },
   { id: 'regalo', label: 'Regalo / favor' },
 ];
-// Sugerencias para el campo "barrio" (el campo admite texto libre). Reemplazalas por los de tu zona.
-export const BARRIOS = ['Centro', 'Norte', 'Sur', 'Este', 'Oeste'];
+// Barrios de Montevideo (sugerencias para el campo "barrio"; el campo admite texto libre).
+export const BARRIOS = [
+  'Abayubá', 'Aguada', 'Aires Puros', 'Arroyo Seco', 'Atahualpa', 'Bañados de Carrasco', 'Barrio Sur',
+  'Belvedere', 'Bella Italia', 'Bella Vista', 'Bolívar', 'Brazo Oriental', 'Buceo', 'Capurro',
+  'Carrasco', 'Carrasco Norte', 'Casabó', 'Casavalle', 'Castro', 'Centro', 'Cerrito', 'Cerro',
+  'Cerro Norte', 'Ciudad Vieja', 'Colón', 'Conciliación', 'Cordón', 'Flor de Maroñas', 'Ituzaingó',
+  'Jacinto Vera', 'Jardines del Hipódromo', 'La Blanqueada', 'La Comercial', 'La Figurita',
+  'La Paloma', 'La Teja', 'Larrañaga', 'Las Acacias', 'Las Canteras', 'Lavalleja', 'Lezica',
+  'Malvín', 'Malvín Norte', 'Manga', 'Maroñas', 'Melilla', 'Mercado Modelo', 'Nuevo París',
+  'Nueva Savona', 'Pajas Blancas', 'Palermo', 'Parque Batlle', 'Parque Guaraní', 'Parque Rodó',
+  'Paso de la Arena', 'Paso de las Duranas', 'Peñarol', 'Pérez Castellanos', 'Piedras Blancas',
+  'Pocitos', 'Prado', 'Punta Carretas', 'Punta de Rieles', 'Punta Gorda', 'Reducto', 'Retiro',
+  'Sayago', 'Tomkinson', 'Toledo Chico', 'Tres Cruces', 'Tres Ombúes', 'Unión', 'Victoria',
+  'Villa Dolores', 'Villa Española', 'Villa García', 'Villa Muñoz',
+];
 export const REPORT_REASONS = [
   { id: 'prohibido', label: 'Cosa o servicio no permitido' },
   { id: 'estafa', label: 'Parece una estafa' },
@@ -27,3 +40,7 @@ export const BADGES = [
   { id: 'pilar', min: 15, label: 'Pilar del barrio' },
 ];
 export const label = (list, id) => list.find((x) => x.id === id)?.label || id;
+export const STATUS = {
+  pendiente: 'Pendiente', aceptada: 'Aceptada', rechazada: 'Rechazada', completada: 'Completada',
+  abierto: 'Abierto', en_curso: 'En curso', resuelto: 'Resuelto', cerrado: 'Cerrado',
+};
