@@ -63,8 +63,8 @@ export default function App() {
       {reqError && <div className="banner danger" role="alert">{reqError}</div>}
 
       <main className="page">
-        {view.name === 'board' && <Board onOpen={setOpen} onNew={() => go('new')} />}
-        {view.name === 'new' && <PostForm onDone={() => go('board')} />}
+        {view.name === 'board' && <Board key={view.tab || 'ofrezco'} onOpen={setOpen} onNew={() => go('new')} initialTab={view.tab} flash={view.flash} />}
+        {view.name === 'new' && <PostForm onDone={(type) => go('board', { tab: type, flash: '¡Listo! Tu publicación ya está en el tablón.' })} />}
         {view.name === 'activity' && <Activity onOpen={setOpen} incoming={incoming} outgoing={outgoing} />}
         {view.name === 'profile' && (
           <Profile uid={view.uid || user.uid} onBack={() => go('board')} onOpen={setOpen}

@@ -37,7 +37,7 @@ export default function PostForm({ onDone }) {
         status: 'abierto',
         createdAt: serverTimestamp(),
       });
-      onDone();
+      onDone(f.type);
     } catch (e2) { setErr(errMsg(e2)); }
     setBusy(false);
   };
